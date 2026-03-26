@@ -1,0 +1,103 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local player = Players.LocalPlayer
+
+-- AUTO CREATE REMOTE
+local remote = ReplicatedStorage:FindFirstChild("BillboardEvent")
+if not remote then
+	remote = Instance.new("RemoteEvent")
+	remote.Name = "BillboardEvent"
+	remote.Parent = ReplicatedStorage
+end
+
+-- AUTO CREATE SERVER HANDLER (runs once)
+if not ReplicatedStorage:FindFirstChild("BillboardServerLoaded") then
+	local flag = Instance.new("BoolValue")
+	flag.Name = "BillboardServerLoaded"
+	flag.Parent = ReplicatedStorage
+	
+	remote.OnServerEvent:Connect(function(sender, targetPlayer, text)
+		if not targetPlayer or not targetPlayer.Character then return end
+		
+		local head = targetPlayer.Character:FindFirstChild("Head")
+		if not head then return end
+		
+		local old = head:FindFirstChild("CustomBillboard")
+		if old then old:Destroy() end
+		
+		local billboard = Instance.new("BillboardGui")
+		billboard.Name = "CustomBillboard"
+		billboard.Size = UDim2.new(0, 200, 0, 50)
+		billboard.StudsOffset = Vector3.new(0, 2, 0)
+		billboard.AlwaysOnTop = true
+		billboard.Parent = head
+		
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.new(1, 0, 1, 0)
+		label.BackgroundTransparency = 1
+		label.TextScaled = true
+		label.TextColor3 = Color3.new(1,1,1)
+		label.Text = text
+		label.Parent = billboard
+	end)
+end
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 200, 0, 150)
+frame.Position = UDim2.new(0, 20, 0.5, -75)
+frame.BackgroundColor3 = Color3.fromRGB(25,25,25)
+frame.Parent = gui
+
+local textbox = Instance.new("TextBox")
+textbox.Size = UDim2.new(1, 0, 0, 40)
+textbox.PlaceholderText = "Enter text..."
+textbox.Parent = frame
+
+local selectButton = Instance.new("TextButton")
+selectButton.Size = UDim2.new(1, 0, 0, 40)
+selectButton.Position = UDim2.new(0, 0, 0, 50)
+selectButton.Text = "Select Player"
+selectButton.Parent = frame
+
+local applyButton = Instance.new("TextButton")
+applyButton.Size = UDim2.new(1, 0, 0, 40)
+applyButton.Position = UDim2.new(0, 0, 0, 100)
+applyButton.Text = "Apply"
+applyButton.Parent = frame
+
+-- PLAYER SELECT SYSTEM
+local playerList = {}
+local index = 0
+local selectedPlayer = nil
+
+local function updatePlayers()
+	playerList = Players:GetPlayers()
+end
+
+updatePlayers()
+
+Players.PlayerAdded:Connect(updatePlayers)
+Players.PlayerRemoving:Connect(updatePlayers)
+
+selectButton.MouseButton1Click:Connect(function()
+	if #playerList == 0 then return end
+	
+	index += 1
+	if index > #playerList then
+		index = 1
+	end
+	
+	selectedPlayer = playerList[index]
+	selectButton.Text = selectedPlayer.DisplayName
+end)
+
+-- APPLY
+applyButton.MouseButton1Click:Connect(function()
+	if selectedPlayer and textbox.Text ~= "" then
+		remote:FireServer(selectedPlayer, textbox.Text)
+	end
+end)
